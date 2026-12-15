@@ -150,10 +150,41 @@ async def upload(request: Request, file: UploadFile = File(...)):
 
 
 @app.get("/download")
-def download(name: str):
+def download(name: str,request:Request):
+    user = current_user(request)
     path = os.path.join(str(UPLOADS), name)
+    if not user:
+        raise HTMLResponse(
+            status_code=401,
+            detail="You must be logged in."
+        )
+    uploads_dir = UPLOADS.resolve()
+    path = (uploads_dir / name).resolve()
+
+    if not os.path.is_relative_to(uploads_dir):
+        raise HTMLResponse(
+            status_code=403,
+            detail="Access denied."
+        )
     if not os.path.isfile(path):
         return HTMLResponse("That file is not in the drop.", status_code=404)
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    
+    with db() as conn:
+            file_record = conn.execute(
+            """
+            SELECT stored_name, original_name
+            FROM files
+            WHERE stored_name = ? AND user_id = ?
+            """,
+            (name, user))
+
+    if file_record is None:
+        raise HTMLResponse(
+            status_code=404,
+            detail="File not found."
+        )
     return FileResponse(path, filename=os.path.basename(name))
 
 
