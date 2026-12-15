@@ -150,7 +150,7 @@ async def upload(request: Request, file: UploadFile = File(...)):
 
 
 @app.get("/download")
-def download(name: str,request:Request):
+def download(request:Request,name: str,):
     user = current_user(request)
     path = os.path.join(str(UPLOADS), name)
     if not user:
